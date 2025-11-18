@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { generateCurriculumPlan } from '@/lib/ai';
+import { handleError } from '@/lib/errors';
+import { ApiResponse, CurriculumPlanResponse } from '@/lib/types';
 
 const generatePlanSchema = z.object({
   targetAudience: z.string().min(1, '対象者を入力してください'),
@@ -34,31 +36,28 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(
+    return NextResponse.json<ApiResponse<{ planId: string; plan: CurriculumPlanResponse }>>(
       {
         success: true,
-        planId: plan.id,
-        plan: {
-          id: plan.id,
-          title: plan.title,
-          outline: plan.outline,
+        data: {
+          planId: plan.id,
+          plan: {
+            id: plan.id,
+            title: plan.title,
+            targetAudience: plan.targetAudience,
+            durationMinutes: plan.durationMinutes,
+            goal: plan.goal,
+            prohibitedTopics: plan.prohibitedTopics,
+            tone: plan.tone,
+            outline: outline,
+            createdAt: plan.createdAt.toISOString(),
+            updatedAt: plan.updatedAt.toISOString(),
+          },
         },
       },
       { status: 201 }
     );
   } catch (error) {
-    console.error('Error generating plan:', error);
-
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { success: false, error: '入力データが不正です', details: error.errors },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { success: false, error: 'カリキュラムプランの生成に失敗しました' },
-      { status: 500 }
-    );
+    return handleError(error);
   }
 }

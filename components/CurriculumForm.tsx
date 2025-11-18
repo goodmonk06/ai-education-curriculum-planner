@@ -37,7 +37,7 @@ export default function CurriculumForm() {
       }
 
       // 成功したら詳細ページへリダイレクト
-      router.push(`/plans/${data.planId}`);
+      router.push(`/plans/${data.data?.planId || data.planId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : '予期しないエラーが発生しました');
       setIsLoading(false);

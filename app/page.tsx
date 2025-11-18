@@ -1,4 +1,5 @@
 import CurriculumForm from '@/components/CurriculumForm';
+import Link from 'next/link';
 
 export default function Home() {
   return (
@@ -9,9 +10,15 @@ export default function Home() {
             <h1 className="text-4xl font-bold text-gray-900 mb-4">
               AI教育カリキュラムプランナー
             </h1>
-            <p className="text-lg text-gray-600">
+            <p className="text-lg text-gray-600 mb-4">
               受講者の属性とゴールを入力するだけで、最適なカリキュラム案を自動生成します
             </p>
+            <Link
+              href="/plans"
+              className="text-blue-600 hover:text-blue-800 font-medium"
+            >
+              既存のプランを見る →
+            </Link>
           </div>
 
           <div className="bg-white rounded-xl shadow-lg p-8">
