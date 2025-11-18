@@ -10,8 +10,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum DifficultyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
 model CurriculumPlan {
-  id                String   @id @default(cuid())
+  id                String          @id @default(cuid())
   title             String
   targetAudience    String
   durationMinutes   Int
@@ -19,8 +33,204 @@ model CurriculumPlan {
   prohibitedTopics  String?
   tone              String?
   outline           Json
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+
+  // Enhanced metadata
+  difficulty        DifficultyLevel @default(BEGINNER)
+  prerequisites     String?
+  category          String?
+  maxParticipants   Int?
+  estimatedCost     Float?
+  language          String          @default("ja")
+  isPublic          Boolean         @default(true)
+
+  // Template relationship
+  templateId        String?
+  template          Template?       @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  // Timestamps
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  // Relations
+  sessions          Session[]
+  materials         Material[]
+  tags              TagsOnPlans[]
 
   @@index([createdAt])
+  @@index([difficulty])
+  @@index([category])
+  @@index([isPublic])
+}
+
+model Template {
+  id                String          @id @default(cuid())
+  name              String
+  description       String?
+  targetAudience    String
+  durationMinutes   Int
+  difficulty        DifficultyLevel @default(BEGINNER)
+  category          String
+  outlineTemplate   Json
+  usageCount        Int             @default(0)
+  isActive          Boolean         @default(true)
+
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  // Relations
+  curriculumPlans   CurriculumPlan[]
+  tags              TagsOnTemplates[]
+
+  @@index([category])
+  @@index([isActive])
+  @@index([usageCount])
+}
+
+model Session {
+  id                String        @id @default(cuid())
+  curriculumPlanId  String
+  curriculumPlan    CurriculumPlan @relation(fields: [curriculumPlanId], references: [id], onDelete: Cascade)
+
+  instructorId      String
+  instructor        Instructor    @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+
+  // Session details
+  scheduledDate     DateTime
+  actualStartTime   DateTime?
+  actualEndTime     DateTime?
+  location          String?
+  isOnline          Boolean       @default(false)
+  meetingUrl        String?
+
+  // Participants
+  expectedParticipants Int?
+  actualParticipants   Int?
+
+  // Status
+  status            SessionStatus @default(SCHEDULED)
+  notes             String?
+
+  // Timestamps
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  // Relations
+  feedback          Feedback[]
+
+  @@index([scheduledDate])
+  @@index([status])
+  @@index([instructorId])
+  @@index([curriculumPlanId])
+}
+
+model Instructor {
+  id                String    @id @default(cuid())
+  name              String
+  email             String    @unique
+  bio               String?
+  specialties       String[]
+  yearsOfExperience Int?
+  rating            Float?
+  isActive          Boolean   @default(true)
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  sessions          Session[]
+
+  @@index([email])
+  @@index([isActive])
+}
+
+model Feedback {
+  id                String    @id @default(cuid())
+  sessionId         String
+  session           Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  // Participant info (anonymous option)
+  participantName   String?
+  participantEmail  String?
+
+  // Ratings (1-5 scale)
+  overallRating     Int
+  contentRating     Int?
+  instructorRating  Int?
+  paceRating        Int?
+  materialsRating   Int?
+
+  // Qualitative feedback
+  comments          String?
+  suggestions       String?
+  wouldRecommend    Boolean?
+
+  // Metadata
+  submittedAt       DateTime  @default(now())
+
+  @@index([sessionId])
+  @@index([overallRating])
+  @@index([submittedAt])
+}
+
+model Material {
+  id                String    @id @default(cuid())
+  curriculumPlanId  String
+  curriculumPlan    CurriculumPlan @relation(fields: [curriculumPlanId], references: [id], onDelete: Cascade)
+
+  title             String
+  description       String?
+  type              String    // "slides", "handout", "video", "link", "code", etc.
+  url               String?
+  fileSize          Int?      // in bytes
+  order             Int       @default(0)
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([curriculumPlanId])
+  @@index([type])
+}
+
+model Tag {
+  id                String    @id @default(cuid())
+  name              String    @unique
+  slug              String    @unique
+  description       String?
+  color             String?   // Hex color for UI
+
+  createdAt         DateTime  @default(now())
+
+  // Relations
+  plans             TagsOnPlans[]
+  templates         TagsOnTemplates[]
+
+  @@index([slug])
+}
+
+model TagsOnPlans {
+  planId            String
+  tagId             String
+
+  plan              CurriculumPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  tag               Tag            @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  assignedAt        DateTime       @default(now())
+
+  @@id([planId, tagId])
+  @@index([planId])
+  @@index([tagId])
+}
+
+model TagsOnTemplates {
+  templateId        String
+  tagId             String
+
+  template          Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  tag               Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  assignedAt        DateTime @default(now())
+
+  @@id([templateId, tagId])
+  @@index([templateId])
+  @@index([tagId])
 }
